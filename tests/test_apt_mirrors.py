@@ -58,6 +58,8 @@ def main():
         assert "rewrote /etc/apt/sources.list.d/ubuntu.sources" in out, out
         conf = (root / "etc/apt/apt.conf.d/99apt-mirrors").read_text()
         assert 'Acquire::http::Timeout "15";' in conf, conf
+        # Without this, apt 2.8.4 hangs when a mirror closes a busy connection.
+        assert 'Acquire::Retries "0";' in conf, conf
 
         # A second run changes nothing in the sources and warns.
         out = run(root)

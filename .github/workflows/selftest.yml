@@ -22,6 +22,7 @@ permissions:
 jobs:
   lefthook-config:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'arc-workflows' }}
+    timeout-minutes: 10 # apt can stall on a network fault; the default is 6 hours
     env:
       LEFTHOOK_VERSION: 2.1.9
     steps:
@@ -86,6 +87,7 @@ jobs:
 
   apt-mirrors:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'arc-workflows' }}
+    timeout-minutes: 10 # apt can stall on a network fault; the default is 6 hours
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: unit-test the apt-mirrors script
@@ -116,6 +118,7 @@ jobs:
 
   shellcheck:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'arc-workflows' }}
+    timeout-minutes: 10 # apt can stall on a network fault; the default is 6 hours
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/apt-mirrors
