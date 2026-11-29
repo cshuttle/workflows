@@ -22,7 +22,8 @@
 # Rewrites archive.ubuntu.com and security.ubuntu.com, and regional names
 # under them (us.archive…, azure.archive…), in sources.list and
 # sources.list.d (both one-line `.list` and deb822 `.sources`). Third-party
-# repos (PPAs) are left alone. Also lowers apt's connect timeout (below).
+# repos (PPAs) are left alone. Also lowers apt's connect timeout and turns off
+# apt's same-mirror retries (below); both settings apply to PPAs too.
 # Safe to run twice.
 #
 # Env:
@@ -40,12 +41,12 @@ https://mirror.math.princeton.edu/pub/ubuntu/
 http://archive.ubuntu.com/ubuntu/'
 MIRRORS="${APT_MIRRORS:-$DEFAULT_MIRRORS}"
 
-# Drop a mirror that does not answer now, before apt meets it. The timeout
-# below did not stop a hang: on 2026-11-27 mirrors.edge.kernel.org went dark
-# and `apt-get update` sat on it for 13 minutes in two jobs, until they were
-# cancelled, with the 15 s timeout in place. A 5 s curl failed on that mirror
-# the whole time. If no mirror answers (or curl is missing), keep the full
-# list: the probe may be what is broken.
+# Drop a mirror that does not answer now, before apt meets it. apt does not
+# remember a dead mirror: it tries the mirror again for every file and waits
+# the full timeout each time. On 2026-11-27 mirrors.edge.kernel.org went dark
+# and `apt-get update` was cancelled after 13 minutes in two jobs. A 5 s curl
+# failed on that mirror the whole time. If no mirror answers (or curl is
+# missing), keep the full list: the probe may be what is broken.
 PROBE="${APT_MIRRORS_PROBE:-curl -fsS -m 5 -o /dev/null}"
 LIVE=""
 for m in $MIRRORS; do
@@ -65,7 +66,15 @@ printf '%s\n' "$MIRRORS" | awk 'NF { printf "%s\tpriority:%d\n", $1, ++n }' >"$R
 # apt waits up to 120 s on a mirror that does not answer before it moves on.
 # 15 s bounds a mirror that accepts and then stalls; it is per attempt, so a
 # slow but working mirror is fine. It does not bound a DNS lookup (see above).
-printf 'Acquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' >"$ROOT/etc/apt/apt.conf.d/99apt-mirrors"
+#
+# Retries "0": the mirror list is the retry. apt's own retry (default 3, on the
+# SAME mirror, before it tries the next) made a stalled mirror cost 4 x 15 s per
+# file. It also hangs for ever: when a mirror closes a connection that still
+# has requests on it, apt 2.8.4 queues the retries and never sends them. That
+# hang needs no dead mirror, and it matches what a runner showed on 2026-11-27
+# with every mirror up (cshuttle/workflows#90). Measured against a test mirror that closes after
+# two responses: default did not finish in 200 s; Retries "0" took 6 s.
+printf 'Acquire::http::Timeout "15";\nAcquire::https::Timeout "15";\nAcquire::Retries "0";\n' >"$ROOT/etc/apt/apt.conf.d/99apt-mirrors"
 
 changed=0
 for f in "$ROOT/etc/apt/sources.list" "$ROOT"/etc/apt/sources.list.d/*.list "$ROOT"/etc/apt/sources.list.d/*.sources; do

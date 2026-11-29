@@ -387,7 +387,13 @@ the archive unresolvable, archive-first did not finish `apt-get update` in
 280 s and mirror-first took 2 s. PPAs and other third-party sources are left
 alone. Before it writes the list, the script tests each mirror with a 5 s
 `curl` and leaves out one that does not answer; if none answers, it keeps
-them all. The logic is `scripts/apt-mirrors.sh`.
+them all. The script also sets `Acquire::Retries "0"`: the mirror list is the
+retry, and apt's own retry can hang for ever when a mirror closes a
+connection (#90). The logic is `scripts/apt-mirrors.sh`.
+
+Give each job that runs `apt-get` a `timeout-minutes`. The default limit is
+6 hours, and a network fault that this action does not know can still stall
+apt.
 
 Run it before the first `apt-get` step:
 
