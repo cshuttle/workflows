@@ -399,7 +399,7 @@ Run it before the first `apt-get` step:
 
 ```yaml
 steps:
-  - uses: cshuttle/workflows/.github/actions/apt-mirrors@v1.13.0
+  - uses: cshuttle/workflows/.github/actions/apt-mirrors@v1.13.1
   - run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml
 ```
 
